@@ -99,6 +99,12 @@ file(GLOB_RECURSE EXT_SRC "palabos/externalLibraries/tinyxml/*.cpp")
 add_library(palabos STATIC ${PALABOS_SRC} ${EXT_SRC})
 
 ###############################################################################
+# HighFive Library (HDF5 helper)
+###############################################################################
+set(HIGHFIVE_USE_BOOST Off)
+ 
+add_subdirectory(external/HighFive)
+###############################################################################
 
 set(EXECUTABLE_NAME "hemoFlow")
 add_executable(${EXECUTABLE_NAME} "${EXECUTABLE_NAME}.cpp")
@@ -109,6 +115,8 @@ target_sources(${PROJECT_NAME} PRIVATE "external/cnpy/cnpy.cpp")
 
 
 # Link with the following libraries
+target_link_libraries(${EXECUTABLE_NAME} HighFive)
+
 if(BUILD_HDF5)
 	target_link_libraries(${EXECUTABLE_NAME} palabos ${HDF5_LIBRARIES} )
 else()
