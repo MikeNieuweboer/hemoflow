@@ -4,30 +4,31 @@
 #include "palabos3D.h"
 #include "palabos3D.hh"
 
-#include <H5DataSet.hpp>
-#include <H5DataSpace.hpp>
-#include <H5File.hpp>
-#include <H5PropertyList.hpp>
 #include <hdf5.h>
-#include <cstdint>
+#include <highfive/H5DataSet.hpp>
+#include <highfive/H5DataSpace.hpp>
+#include <highfive/H5File.hpp>
+#include <highfive/H5PropertyList.hpp>
 
 using namespace plb;
 
 typedef double T;
 
 #define DESCRIPTOR descriptors::ForcedD3Q19Descriptor
-//ForcedMRTD3Q19Descriptor
-//ForcedD3Q19Descriptor
+// ForcedMRTD3Q19Descriptor
+// ForcedD3Q19Descriptor
 
-typedef GuoExternalForceCompleteRegularizedBGKdynamics<T,DESCRIPTOR> BackgroundDynamics;
-//GuoExternalForceCompleteRegularizedBGKdynamics
-//GuoExternalForceMRTdynamics
-//GuoExternalForceBGKdynamics
-//ForcedCarreauDynamics
+typedef GuoExternalForceCompleteRegularizedBGKdynamics<T, DESCRIPTOR>
+    BackgroundDynamics;
+// GuoExternalForceCompleteRegularizedBGKdynamics
+// GuoExternalForceMRTdynamics
+// GuoExternalForceBGKdynamics
+// ForcedCarreauDynamics
 
 #define CELLDESCRIPTOR descriptors::D3Q7Descriptor
 
-// const T U_AVG_LB = 0.1;     // Re is computed in relation to this! This is the average velocity on the inlet, when the inlet flow function == 1.0
+// const T U_AVG_LB = 0.1;     // Re is computed in relation to this! This is
+// the average velocity on the inlet, when the inlet flow function == 1.0
 
 // Geometry labels
 const int UNUSED = 0;
@@ -41,7 +42,7 @@ const int INLET_LHV = 14;
 const int OUTLET_RPA = 15;
 const int OUTLET_LPA = 16;
 const int OUTLET_SIDE_V = 17;
-const int OUTLET_SIDE_P = 18;	// Smallest outlet has zero pressure BC
+const int OUTLET_SIDE_P = 18; // Smallest outlet has zero pressure BC
 
 // Simulation domain size
 extern int Nx;
@@ -49,6 +50,6 @@ extern int Ny;
 extern int Nz;
 
 // Physical units
-const double BLOOD_DENSITY = 1055;  // [kg/m3]
+const double BLOOD_DENSITY = 1055; // [kg/m3]
 
 #endif

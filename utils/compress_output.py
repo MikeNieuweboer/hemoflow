@@ -1,7 +1,9 @@
+import glob
 import os
 import sys
-import glob
+
 import vtk
+
 
 def compressVTI(fileIn, fileOut):
     reader = vtk.vtkXMLImageDataReader()
