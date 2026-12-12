@@ -110,6 +110,9 @@ set(EXECUTABLE_NAME "hemoFlow")
 add_executable(${EXECUTABLE_NAME} "${EXECUTABLE_NAME}.cpp")
 target_sources(${PROJECT_NAME} PRIVATE "opening.cpp")
 
+find_package(ZLIB REQUIRED)
+target_link_libraries(${EXECUTABLE_NAME} ZLIB::ZLIB)
+
 include_directories("external/cnpy")
 target_sources(${PROJECT_NAME} PRIVATE "external/cnpy/cnpy.cpp")
 

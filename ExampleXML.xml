@@ -27,11 +27,6 @@
 	<inletFlowrateFunc_LHV>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/LHV.txt</inletFlowrateFunc_LHV>
 	<inletFlowrateFunc_MHV>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/MHV.txt</inletFlowrateFunc_MHV>
 	<inletFlowrateFunc_RHV>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/RHV.txt</inletFlowrateFunc_RHV>
-	<outletFlowrateFunc_RPA>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/RPA.txt</outletFlowrateFunc_RPA>
-	<outletFlowrateFunc_LPA>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/LPA.txt</outletFlowrateFunc_LPA>
-	<outletFlowrateFunc_SIDE_V>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/SIDE_V.txt</outletFlowrateFunc_SIDE_V>
-	<outletFlowrateFunc_SIDE_P>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/SIDE_P.txt</outletFlowrateFunc_SIDE_P>
-	<outletFlowrateFunc_OutFlow>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/OutFlow.txt</outletFlowrateFunc_OutFlow>
 	<file>/home/kwang/VascuTreatCFD/data/fontan_mesh/1e8/Fontan_1e8_ops.npz</file>
 	<GeometryFlag>/home/kwang/VascuTreatCFD/data/fontan_mesh/1e8/Fontan_1e8_gf.h5</GeometryFlag>
 </geometry>
