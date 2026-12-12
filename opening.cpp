@@ -1,4 +1,5 @@
 #include "opening.h"
+#include "helper.h"
 
 OpeningHandler::OpeningHandler(int8_t* flagAray,
                                int8_t flag_,
@@ -7,8 +8,8 @@ OpeningHandler::OpeningHandler(int8_t* flagAray,
 {
     flag = flag_;
     hasScaleFunction = false;
-    cTimePos = 0;
-    cTimeVal = 0;
+    currentTimeIndex = 0;
+    currentTime = 0;
 
     vector<int> xCoord;
     vector<int> yCoord;
@@ -39,8 +40,8 @@ OpeningHandler::OpeningHandler(int8_t* flagAray,
                             *min_element(zCoord.begin(), zCoord.end()),
                             *max_element(zCoord.begin(), zCoord.end()));
 
-    R = radius_lb; // Radius data from the voxelizer code (comes from the
-                   // centerline caluclation).
+    radius = radius_lb; // Radius data from the voxelizer code (comes from the
+                        // centerline caluclation).
 
     // Geometric centerpoint of the opening
     center.x = accumulate(xCoord.begin(), xCoord.end(), 0.0) / xCoord.size();
@@ -63,7 +64,7 @@ void OpeningHandler::printOpeningDetails()
         pcout << "=> This is the smallest pressure outlet." << std::endl;
 
     pcout << "-> flag: " << int(flag) << std::endl;
-    pcout << "-> radius [lb]: " << R << std::endl;
+    pcout << "-> radius [lb]: " << radius << std::endl;
     // pcout << "-> Q rate: " << Qr << std::endl;
     pcout << "-> Center [lb]: " << center.x << " " << center.y << " "
           << center.z << std::endl;
@@ -110,12 +111,12 @@ void OpeningHandler::createPoiseauilleProfile(T u_avg)
     // The normal radial direction should be perpendicular to it
     vec3d v_min = v_max.cross(direction);
     v_min.normalize();
-    v_min = v_min * this->R;
+    v_min = v_min * this->radius;
 
-    pcout << "The scaling coordinate system (R=" << this->R
+    pcout << "The scaling coordinate system (R=" << this->radius
           << "): " << v_min.norm() << ", " << l_max << std::endl;
 
-    // Now use the closes and farthest points as coordinate system to scale the
+    // Now use the closest and farthest points as coordinate system to scale the
     // paraboloid. Note: these two direction vectors are supposed to be
     // perpendicular!
     for (auto const& v : nodes) {
@@ -171,7 +172,7 @@ void OpeningHandler::createConstantPressureProfile(T density)
     //     opening!" << std::endl;
     // }
 
-    for (auto const& v : nodes) {
+    for (Index3D const& v : nodes) {
         presArr[v.x][v.y][v.z] = density;
     }
 }
@@ -202,9 +203,11 @@ void OpeningHandler::loadScaleFunction(string fileName, T C_l)
         // A_p = dx^2 * A_lb (Unit casting)
         // Note we do not use A = pi * r^2 here because opening may not be a
         // circle T area = nodes.size() * C_l*C_l;
-        T area = pow(R * C_l, 2) * M_PI;
+        T area = pow(radius * C_l, 2) * M_PI;
+
         if (i == Ns - 1)
             pcout << "cross-section circle area: " << area << std::endl;
+
         // The average velocity on opening
         T value = Q / area;
         global::mpi().bCast(&time, 1);
@@ -226,7 +229,7 @@ void OpeningHandler::setBC(MultiBlockLattice3D<T, DESCRIPTOR>* lattice)
 {
     // SET SMALLEST OUTLET AS PRESSURE OUTLET
     // Set all outlets as pressure outlets
-    if (flag < OUTLET_RPA) {
+    if (flag <= INLET_LHV) {
         OnLatticeBoundaryCondition3D<T, DESCRIPTOR>* bc =
           createLocalBoundaryCondition3D<T, DESCRIPTOR>();
         // OnLatticeBoundaryCondition3D<T, DESCRIPTOR> *bc =
@@ -242,32 +245,34 @@ void OpeningHandler::setBC(MultiBlockLattice3D<T, DESCRIPTOR>* lattice)
         // createInterpBoundaryCondition3D<T,DESCRIPTOR>();
         // OnLatticeBoundaryCondition3D<T, DESCRIPTOR> *bc =
         // createEquilibriumBoundaryCondition3D<T,DESCRIPTOR>();
-        // OnLatticeBoundaryCondition3D<T, DESCRIPTOR> *bc =
-        // createInterpBoundaryCondition3D<T,DESCRIPTOR>();
-        // bc->setPressureConditionOnBlockBoundaries(*lattice, *boundingBox,
-        // boundary::dirichlet);
 
+        // Skordos boundary condition
+        OnLatticeBoundaryCondition3D<T, DESCRIPTOR>* bc =
+          createInterpBoundaryCondition3D<T, DESCRIPTOR>();
+        bc->setPressureConditionOnBlockBoundaries(
+          *lattice, *boundingBox, boundary::dirichlet);
+
+        // TODO: Find out what this outlet represents
         // Virtual outlet
-        MultiScalarField3D<T>* rhoBar =
-          generateMultiScalarField<T>((MultiBlock3D&)*lattice, 2).release();
-        rhoBar->toggleInternalStatistics(false);
+        // MultiScalarField3D<T>* rhoBar =
+        //   generateMultiScalarField<T>((MultiBlock3D&)*lattice, 2).release();
+        // rhoBar->toggleInternalStatistics(false);
 
-        MultiTensorField3D<T, 3>* j =
-          generateMultiTensorField<T, 3>((MultiBlock3D&)*lattice, 2).release();
-        j->toggleInternalStatistics(false);
+        // MultiTensorField3D<T, 3>* j =
+        //   generateMultiTensorField<T, 3>((MultiBlock3D&)*lattice,
+        //   2).release();
+        // j->toggleInternalStatistics(false);
 
-        std::vector<MultiBlock3D*> bcargs;
-        bcargs.push_back(lattice);
-        bcargs.push_back(rhoBar);
-        bcargs.push_back(j);
+        // std::vector<MultiBlock3D*> bcargs;
+        // bcargs.push_back(lattice);
+        // bcargs.push_back(rhoBar);
+        // bcargs.push_back(j);
 
-        integrateProcessingFunctional(
-          new VirtualOutlet<T, DESCRIPTOR>(1.0, lattice->getBoundingBox(), 1),
-          *boundingBox,
-          bcargs,
-          2);
-        setBoundaryVelocity(
-          *lattice, *boundingBox, Array<T, 3>((T)0, (T)0, (T)0));
+        // integrateProcessingFunctional(
+        //   new VirtualOutlet<T, DESCRIPTOR>(1.0, lattice->getBoundingBox(),
+        //   1), *boundingBox, bcargs, 2);
+        // setBoundaryVelocity(
+        //   *lattice, *boundingBox, Array<T, 3>((T)0, (T)0, (T)0));
     }
 }
 
@@ -317,31 +322,30 @@ void OpeningHandler::imposeBC(MultiBlockLattice3D<T, DESCRIPTOR>* lattice, T dt)
     if (hasScaleFunction) {
         int len = scaleTime.size();
 
-        cTimeVal += dt;
-        if (scaleTime[cTimePos] <
-            cTimeVal) // TODO : We might need to skip some positions if
-                      // simulation dt is too large. (With LBM, heck no....)
-            cTimePos++;
+        currentTime += dt;
+        // TODO : We might need to skip some positions if
+        // simulation dt is too large. (With LBM, heck no....)
+        if (scaleTime[currentTimeIndex] < currentTime)
+            currentTimeIndex++;
 
-        if (cTimePos > len - 1) {
-            cTimePos = 0;
-            cTimeVal -= scaleTime[len - 1];
+        if (currentTimeIndex > len - 1) {
+            currentTimeIndex = 0;
+            currentTime -= scaleTime[len - 1];
         }
 
-        if (cTimePos < len - 1)
-            scale = interpolate(scaleTime[cTimePos],
-                                scaleTime[cTimePos + 1],
-                                cTimeVal,
-                                scaleSignal[cTimePos],
-                                scaleSignal[cTimePos + 1]);
-        else
-            scale = interpolate(scaleTime[cTimePos],
+        if (currentTimeIndex < len - 1) {
+            scale = interpolate(scaleTime[currentTimeIndex],
+                                scaleTime[currentTimeIndex + 1],
+                                currentTime,
+                                scaleSignal[currentTimeIndex],
+                                scaleSignal[currentTimeIndex + 1]);
+        } else {
+            scale = interpolate(scaleTime[currentTimeIndex],
                                 scaleTime[0],
-                                cTimeVal,
-                                scaleSignal[cTimePos],
+                                currentTime,
+                                scaleSignal[currentTimeIndex],
                                 scaleSignal[0]);
-
-        // scale /= scaleDivider;    // WTF is this?
+        }
     }
 
     // pcout << "scale: " << scale << std::endl;

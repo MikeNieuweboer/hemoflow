@@ -4,12 +4,6 @@
 #include "palabos3D.h"
 #include "palabos3D.hh"
 
-#include <hdf5.h>
-#include <highfive/H5DataSet.hpp>
-#include <highfive/H5DataSpace.hpp>
-#include <highfive/H5File.hpp>
-#include <highfive/H5PropertyList.hpp>
-
 using namespace plb;
 
 typedef double T;
@@ -18,8 +12,9 @@ typedef double T;
 // ForcedMRTD3Q19Descriptor
 // ForcedD3Q19Descriptor
 
+// Choice between Guo implementation of BGK, Regularized BGK and MRT
 typedef GuoExternalForceCompleteRegularizedBGKdynamics<T, DESCRIPTOR>
-    BackgroundDynamics;
+  CollisionDynamics;
 // GuoExternalForceCompleteRegularizedBGKdynamics
 // GuoExternalForceMRTdynamics
 // GuoExternalForceBGKdynamics

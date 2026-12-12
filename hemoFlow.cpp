@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <cstdlib>
 #include <fcntl.h>
@@ -11,8 +12,11 @@
 // For directory manipulations
 #include <sys/stat.h>
 #include <sys/types.h>
-
-using namespace std;
+#include <hdf5.h>
+#include <highfive/H5DataSet.hpp>
+#include <highfive/H5DataSpace.hpp>
+#include <highfive/H5File.hpp>
+#include <highfive/H5PropertyList.hpp>
 
 #include "globals.h"
 #include "helper.h"
@@ -22,8 +26,9 @@ using namespace std;
 #include "cnpy.h"
 #include "io/xdmfDataOutput.h"
 
-/* ********** GLOBAL VARIABLES ************/
+using namespace std;
 
+/* ********** GLOBAL VARIABLES ************/
 int node_rank;
 
 // Domain size
@@ -44,16 +49,12 @@ T linCoeff_lb = 0.0;
 T quadCoeff_lb = 0.0;
 
 // Info on openings
-cnpy::NpyArray openingIndex;
-int8_t* oiData = NULL;
-cnpy::NpyArray openingRadius;
-double* orData = NULL;
-cnpy::NpyArray openingQRatio;
+int numOpenings = -1;
+int8_t* openingIndexData = NULL;
+double* openingRadiusData = NULL;
 double* oqData = NULL;
-cnpy::NpyArray openingCenter;
-double* ocData = NULL;
-cnpy::NpyArray openingTangent;
-double* otData = NULL;
+double* openingCenterData = NULL;
+double* openingTangentData = NULL;
 
 string* FlowrateFuncs = NULL;
 
@@ -181,10 +182,9 @@ int mkpath(const char* path, mode_t mode)
     return (status);
 }
 
-// *** Calculating LB parameters using Re on the inlet: Re = U_avg * D / nu
+// Calculating LB parameters using Re on the inlet: Re = U_avg * D / nu
 void calcSimulationParameters(T D_m)
 {
-
     T D_lb = D_m / C_l;
     T U_avg = Re * nuInf / D_m;
 
@@ -222,11 +222,10 @@ void calcSimulationParameters(T D_m)
 
 void processOpenings(string* FlowrateFuncs)
 {
-    int numOpenings = openingRadius.shape[0];
     pcout << "-> Number of openings to process: " << numOpenings << std::endl;
 
     for (int i = 0; i < numOpenings; i++) {
-        int flag = int(oiData[i]);
+        int flag = int(openingIndexData[i]);
         pcout << "Processing flag: " << flag << std::endl;
 
         if (flag < INLET_SVC) {
@@ -237,39 +236,36 @@ void processOpenings(string* FlowrateFuncs)
 
         int s = 3;
         vec3d dir(
-          otData[gT2D(s, i, 0)], otData[gT2D(s, i, 1)], otData[gT2D(s, i, 2)]);
+          openingTangentData[gT2D(s, i, 0)], openingTangentData[gT2D(s, i, 1)], openingTangentData[gT2D(s, i, 2)]);
 
         OpeningHandler* opening =
-          new OpeningHandler(gfData, flag, orData[i] / C_l, dir);
+          new OpeningHandler(gfData, flag, openingRadiusData[i] / C_l, dir);
 
         // LPA, RPA, and RPA side branches are all outlets
         // IVC, SVC, RHV, MHV, LHV have own flowrate funcs
 
-        if (flag >= INLET_SVC && flag <= OUTLET_SIDE_V) { // Inlets
+        if (flag >= INLET_SVC && flag <= INLET_LHV) { // Inlets
             opening->createPoiseauilleProfile(U_AVG_LB);
-            // opening->createBluntVelocityProfile(U_AVG_LB);
-            if (flag == INLET_SVC)
-                opening->loadScaleFunction(FlowrateFuncs[0], C_l);
-            else if (flag == INLET_IVC)
-                opening->loadScaleFunction(FlowrateFuncs[1], C_l);
-            else if (flag == INLET_RHV)
-                opening->loadScaleFunction(FlowrateFuncs[2], C_l);
-            else if (flag == INLET_MHV)
-                opening->loadScaleFunction(FlowrateFuncs[3], C_l);
-            else if (flag == INLET_LHV)
-                opening->loadScaleFunction(FlowrateFuncs[4], C_l);
-            else if (flag == OUTLET_RPA)
-                opening->loadScaleFunction(FlowrateFuncs[5], C_l);
-            else if (flag == OUTLET_LPA)
-                opening->loadScaleFunction(FlowrateFuncs[6], C_l);
-            else if (flag == OUTLET_SIDE_V)
-                opening->loadScaleFunction(FlowrateFuncs[7], C_l);
+            switch (flag) {
+                case INLET_SVC:
+                    opening->loadScaleFunction(FlowrateFuncs[0], C_l);
+                    break;
+                case INLET_IVC:
+                    opening->loadScaleFunction(FlowrateFuncs[1], C_l);
+                    break;
+                case INLET_RHV:
+                    opening->loadScaleFunction(FlowrateFuncs[2], C_l);
+                    break;
+                case INLET_MHV:
+                    opening->loadScaleFunction(FlowrateFuncs[3], C_l);
+                    break;
+                case INLET_LHV:
+                    opening->loadScaleFunction(FlowrateFuncs[4], C_l);
+                    break;
+            }
         } else {
             // Set pressure outlets with 1.0 pressure
-            // opening->createConstantPressureProfile(1.0);
-
-            // Set virtual outlet (copy velocity from last time step)
-            opening->createVirtualOutletProfile(lattice);
+            opening->createConstantPressureProfile(1.0);
         }
 
         opening->printOpeningDetails();
@@ -704,100 +700,30 @@ void writeHDF5(MultiBlockLattice3D<T, DESCRIPTOR>& lattice,
     pcout << "Saving XDMF time: " << XDMFtime << " sec" << endl;
 }
 
-// *** Main simulation entry point
-int main(int argc, char* argv[])
-{
-
-    // global::mpi().init(&argc, &argv);
-
-    // Count the computation time
-    T TotalTime = T();
-    global::timer("TotalTime").restart();
-
-    plbInit(&argc, &argv);
-
-    pcout << "********************************* " << endl
-          << "*       hemoFlowCFD  v0.2       * " << endl
-          << "********************************* " << endl;
-
-    // *** Reading in command line arguments
-    if (global::argc() < 2) {
-        pcout << "Not enough arguments; the syntax is: "
-              << (std::string)global::argv(0)
-              << " parameter-input-file.xml [-r]" << std::endl;
-        return -1;
-    }
-
-    // Reading in the config file name
-    string paramXmlFileName;
+int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryWindow) {
     try {
-        global::argv(1).read(paramXmlFileName);
-    } catch (PlbIOException& exception) {
-        pcout << "Wrong input XML; the syntax is: "
-              << (std::string)global::argv(0)
-              << " parameter-input-file.xml [-r]" << std::endl;
-        return -1;
-    }
-
-    // Check if we have the checkpoint flag
-    string checkpointFlag;
-    bool isCheckpointed = false;
-    if (global::argc() > 2) {
-        try {
-            global::argv(2).read(checkpointFlag);
-            if (checkpointFlag.compare("-r") == 0) {
-                isCheckpointed = true;
-                pcout << std::endl
-                      << "Restart from checkpoint is requested! The checkpoint "
-                         "data will be loaded after the geometry setup."
-                      << std::endl
-                      << std::endl;
-            } else
-                pcout << "Unknown command line argument: " << checkpointFlag
-                      << std::endl;
-        } catch (PlbIOException& exception) {
-            // No flag, nothing to do
-        }
-    }
-
-    string outDir; // Output directory
-
-    XMLreader xml(paramXmlFileName);
-
-    // This also checks if there are folders in the path or not!
-    size_t folderIdx = paramXmlFileName.find_last_of("/\\");
-    if (std::string::npos == folderIdx)
-        workingFolder = ".";
-    else
-        workingFolder = paramXmlFileName.substr(0, folderIdx);
-
-    MPI_Win win;
-
-    // **************** Load in xml file
-    try {
+        XMLreader xml(paramXmlFileName);
 
         // **************** Load in opening data
         pcout << "Loading in data file..." << std::endl;
 
-        xml["simulation"]["outputDir"].read(outputFolder);
-
-        outDir = outputFolder;
+        xml["simulation"]["outputDir"].read(outputDir);
 
         // Check if output dir exists and accessible
-        if (dirExists(outDir) <= 0) {
-            pcout << "Output folder " << outDir
+        if (dirExists(outputDir) <= 0) {
+            pcout << "Output folder " << outputDir
                   << " does not exist! Creating it...." << std::endl;
 
             if (global::mpi().isMainProcessor())
-                mkpath(outDir.c_str(), 0777);
+                mkpath(outputDir.c_str(), 0777);
         }
 
         // Sync up after creating the directory by the master process.
         global::mpi().barrier();
 
-        pcout << "Output folder: " << outDir + "/" << std::endl;
+        pcout << "Output folder: " << outputDir + "/" << std::endl;
 
-        global::directories().setOutputDir(outDir + "/");
+        global::directories().setOutputDir(outputDir + "/");
 
         // ***************************** XML informtion
         // ***************************** //
@@ -840,8 +766,7 @@ int main(int argc, char* argv[])
         for (auto const& array : geom_npz)
             pcout << "->" << array.first << std::endl;
 
-        // ***************************** Computation domain information
-        // ***************************** //
+        // *** Computation domain information ***
 
         // Reading dx = C_l
         cnpy::NpyArray dxA = geom_npz["dx"];
@@ -859,29 +784,25 @@ int main(int argc, char* argv[])
 
         pcout << "Resolution [m]: " << C_l << std::endl;
 
-        // ***************************** Opening information
-        // ***************************** //
+        // *** Opening information ***
+        cnpy::NpyArray openingIndex = geom_npz["openingIndex"];
+        openingIndexData = openingIndex.data<int8_t>();
 
-        // Loading information on openings
-        openingIndex = geom_npz["openingIndex"];
-        oiData = openingIndex.data<int8_t>();
+        cnpy::NpyArray openingRadius = geom_npz["openingRadius"];
+        openingRadiusData = openingRadius.data<double>();
 
-        openingRadius = geom_npz["openingRadius"];
-        orData = openingRadius.data<double>();
-
-        openingQRatio = geom_npz["openingNormalizedQRatio"];
+        cnpy::NpyArray openingQRatio = geom_npz["openingNormalizedQRatio"];
         oqData = openingQRatio.data<double>();
 
-        openingCenter = geom_npz["openingCenter"];
-        ocData = openingCenter.data<double>();
+        cnpy::NpyArray openingCenter = geom_npz["openingCenter"];
+        openingCenterData = openingCenter.data<double>();
 
-        openingTangent = geom_npz["openingTangent"];
-        otData = openingTangent.data<double>();
+        cnpy::NpyArray openingTangent = geom_npz["openingTangent"];
+        openingTangentData = openingTangent.data<double>();
 
         pcout << "Number of openings: " << openingRadius.shape[0] << std::endl;
 
-        // ***************************** Flowrate functions (hardcoded)
-        // ***************************** //
+        // *** Flowrate functions (hardcoded) ***
 
         int num_funcs;
         xml["geometry"]["NumberofFlowrateFuncs"].read(num_funcs);
@@ -899,7 +820,7 @@ int main(int argc, char* argv[])
           FlowrateFuncs[8]); // pressure outlet
         xml["geometry"]["outletFlowrateFunc_OutFlow"].read(FlowrateFuncs[9]);
 
-        // **************** Load in geometry flag data
+        // Load in geometry flag data
         int world_rank, world_size;
         MPI_Comm_rank(MPI_COMM_WORLD, &world_rank);
         MPI_Comm_size(MPI_COMM_WORLD, &world_size);
@@ -918,8 +839,7 @@ int main(int argc, char* argv[])
 
         MPI_Aint size_of_data;
 
-        // ***************************** Geometry flag data
-        // ***************************** //
+        // *** Geometry flag data ***
 
         // Only load the geometry flag data to the first thread on the same node
         if (node_rank == 0) {
@@ -944,26 +864,91 @@ int main(int argc, char* argv[])
                                     MPI_INFO_NULL,
                                     node_comm,
                                     &gfData,
-                                    &win);
+                                    &geometryWindow);
             dataset.read(gfData);
         } else {
             int u_sh = sizeof(int8_t);
             MPI_Win_allocate_shared(
-              0, sizeof(int8_t), MPI_INFO_NULL, node_comm, &gfData, &win);
-            MPI_Win_shared_query(win, 0, &size_of_data, &u_sh, &gfData);
+              0, sizeof(int8_t), MPI_INFO_NULL, node_comm, &gfData, &geometryWindow);
+            MPI_Win_shared_query(geometryWindow, 0, &size_of_data, &u_sh, &gfData);
         }
 
-        MPI_Win_fence(0, win);
+        MPI_Win_fence(0, geometryWindow);
 
         global::mpi().barrier();
 
-        T inletD = 2.0 * orData[6]; // SVC [m]
+        T inletD = 2.0 * openingRadiusData[6]; // SVC [m]
 
         pcout << "Setting LBM parameters..." << std::endl;
         calcSimulationParameters(inletD);
     } catch (PlbIOException& exception) {
         pcout << "Error while processing input opening file "
               << paramXmlFileName << ": " << exception.what() << std::endl;
+        return -1;
+    }
+    return 0;
+}
+
+// Main simulation entry point
+int main(int argc, char* argv[])
+{
+    // Count the computation time
+    T TotalTime = T();
+    global::timer("TotalTime").restart();
+
+    // Inits MPI and set seed.
+    plbInit(&argc, &argv);
+
+    pcout << "********************************* " << endl
+          << "*       hemoFlowCFD  v0.2       * " << endl
+          << "********************************* " << endl;
+
+    // Reading in command line arguments
+    if (global::argc() < 2) {
+        pcout << "Not enough arguments; the syntax is: "
+              << (std::string)global::argv(0)
+              << " parameter-input-file.xml [-r]" << std::endl;
+        return -1;
+    }
+
+    // Reading in the config file name
+    string paramXmlFileName;
+    try {
+        global::argv(1).read(paramXmlFileName);
+    } catch (PlbIOException& exception) {
+        pcout << "Wrong input XML; the syntax is: "
+              << (std::string)global::argv(0)
+              << " parameter-input-file.xml [-r]" << std::endl;
+        return -1;
+    }
+
+    // Check if we have the checkpoint flag
+    string checkpointFlag;
+    bool isCheckpointed = false;
+    if (global::argc() > 2) {
+        try {
+            global::argv(2).read(checkpointFlag);
+            if (checkpointFlag.compare("-r") == 0) {
+                isCheckpointed = true;
+                pcout << std::endl
+                      << "Restart from checkpoint is requested! The checkpoint "
+                         "data will be loaded after the geometry setup."
+                      << std::endl
+                      << std::endl;
+            } else
+                pcout << "Unknown command line argument: " << checkpointFlag
+                      << std::endl;
+        } catch (PlbIOException& exception) {
+            // No flag, nothing to do
+        }
+    }
+
+    string outputDir;
+
+    MPI_Win geometryWindow;
+
+    // *** Load in xml file ***
+    if (readXMLConfig(paramXmlFileName, outputDir, geometryWindow)) {
         return -1;
     }
 
@@ -992,15 +977,15 @@ int main(int argc, char* argv[])
               << " s (" << checkpointFrequency << " steps)." << endl;
 
     // Checkpoint file names relative to the output folder
-    string chkParamFile = outDir + "/checkpoint_parameters.dat";
-    string chkDataFile = outDir + "/checkpoint_lattice.dat";
-    string chkParamFileOld = outDir + "/checkpoint_parameters_old.dat";
-    string chkDataFileOld = outDir + "/checkpoint_lattice_old.dat";
+    string chkParamFile = outputDir + "/checkpoint_parameters.dat";
+    string chkDataFile = outputDir + "/checkpoint_lattice.dat";
+    string chkParamFileOld = outputDir + "/checkpoint_parameters_old.dat";
+    string chkDataFileOld = outputDir + "/checkpoint_lattice_old.dat";
 
     // TODO: IMPORTANT! - Work out proper sparse mode, we waste up to 90%
     // numerical cells. Take a hint from HemoCell.
     bool sparse = true;
-    T cSmago = 0.14;
+    // T cSmago = 0.14; // Smagorinsky constant, between 0.1 and 0.2
     if (sparse) {
         pcout << "Setting simulation domain mask for sparse decomposition..."
               << endl;
@@ -1023,12 +1008,12 @@ int main(int argc, char* argv[])
           defaultMultiBlockPolicy3D().getBlockCommunicator(),
           defaultMultiBlockPolicy3D().getCombinedStatistics(),
           defaultMultiBlockPolicy3D().getMultiCellAccess<T, DESCRIPTOR>(),
-          new BackgroundDynamics(omega));
-        //   new SmagorinskyRegularizedDynamics<T,DESCRIPTOR>(omega, cSmago));
-        //   // Uncomment if simulation LES
+          new CollisionDynamics(omega));
+        // new SmagorinskyRegularizedDynamics<T, DESCRIPTOR>(omega, cSmago));
+        // // Uncomment if simulation LES
     } else {
         lattice = new MultiBlockLattice3D<T, DESCRIPTOR>(
-          Nx, Ny, Nz, new BackgroundDynamics(omega));
+          Nx, Ny, Nz, new CollisionDynamics(omega));
         //  new SmagorinskyRegularizedDynamics<T,DESCRIPTOR>(omega, cSmago));
     }
 
@@ -1056,30 +1041,28 @@ int main(int argc, char* argv[])
     pcout << "Defining walls..." << std::endl;
     defineDynamics(*lattice,
                    lattice->getBoundingBox(),
-                   new FlagMaskSingleDomain3D<int8_t>(gfData, 0),
+                   new FlagMaskSingleDomain3D<int8_t>(gfData, UNUSED),
                    new NoDynamics<T, DESCRIPTOR>);
     defineDynamics(*lattice,
                    lattice->getBoundingBox(),
-                   new FlagMaskSingleDomain3D<int8_t>(gfData, 1),
+                   new FlagMaskSingleDomain3D<int8_t>(gfData, WALL),
                    new BounceBack<T, DESCRIPTOR>(1.0));
 
     pcout << "Wall defined" << std::endl;
 
-    // gfData is very large whehn resolution is high, deallocate it to save more
+    // gfData is very large when resolution is high, deallocate it to save more
     // RAM space
-    MPI_Win_free(&win);
+    MPI_Win_free(&geometryWindow);
 
     // TODO: add some reparallelize here, check if it plays nice with
     // checkpointing
 
-    // ********************************************** Openings
-    // **********************************************
-
+    // Openings
     pcout << "Processing openings..." << std::endl;
     processOpenings(FlowrateFuncs);
 
     pcout << "Setting values on openings..." << std::endl;
-    for (auto& o : openings) {
+    for (OpeningHandler* o : openings) {
         o->setBC(lattice);
     }
 
@@ -1100,7 +1083,7 @@ int main(int argc, char* argv[])
         pcout << endl << "*********** Restoring checkpoint ***********" << endl;
 
         // Load in the iteration counter
-        string chkParamFile = outDir + "/checkpoint_parameters.dat";
+        string chkParamFile = outputDir + "/checkpoint_parameters.dat";
         plb_ifstream ifile(chkParamFile.c_str());
         if (ifile.is_open()) {
             ifile >> stat_cycle;
@@ -1117,7 +1100,7 @@ int main(int argc, char* argv[])
         T LoadCheckpointTime = T();
         global::timer("LoadCheckpointTime").restart();
 
-        loadBinaryBlock(*lattice, outDir + "/checkpoint_lattice.dat");
+        loadBinaryBlock(*lattice, outputDir + "/checkpoint_lattice.dat");
 
         LoadCheckpointTime = global::timer("LoadCheckpointTime").stop();
 
@@ -1135,14 +1118,15 @@ int main(int argc, char* argv[])
         T dE = 100;
         T prevE = 0;
 
-        for (auto& o : openings)
+        for (OpeningHandler* o : openings) {
             o->imposeBC(lattice, 0.0);
+        }
 
         if (saveInitState) {
             pcout << "Saving initial state with flow diverter..." << endl;
 
             if (write2hdf5)
-                writeHDF5(*lattice, -1, outDir);
+                writeHDF5(*lattice, -1, outputDir);
         }
 
         // Record the computing time of 500 iteration
@@ -1162,7 +1146,7 @@ int main(int argc, char* argv[])
                 if (std::isnan(cE)) {
                     pcout << "NaN average energy!" << std::endl;
                     if (write2hdf5)
-                        writeHDF5(*lattice, -666, outDir);
+                        writeHDF5(*lattice, -666, outputDir);
                     return 0;
                 }
 
@@ -1188,7 +1172,7 @@ int main(int argc, char* argv[])
             pcout << "Saving time step 0..." << endl;
 
             if (write2hdf5)
-                writeHDF5(*lattice, 0, outDir);
+                writeHDF5(*lattice, 0, outputDir);
         }
 
         // Set the counter back
@@ -1209,7 +1193,7 @@ int main(int argc, char* argv[])
         if (std::isnan(cE)) {
             pcout << "NaN average energy!" << std::endl;
             if (write2hdf5)
-                writeHDF5(*lattice, -666, outDir);
+                writeHDF5(*lattice, -666, outputDir);
             return 0;
         }
 
@@ -1221,8 +1205,9 @@ int main(int argc, char* argv[])
         }
 
         // Impose boundary conditions
-        for (auto& o : openings)
+        for (OpeningHandler* o : openings) {
             o->imposeBC(lattice, C_t);
+        }
 
         // Calculate next step
         lattice->collideAndStream();
@@ -1239,7 +1224,7 @@ int main(int argc, char* argv[])
                   << stat_cycle * C_t << " s)." << endl;
 
             if (write2hdf5)
-                writeHDF5(*lattice, stat_cycle, outDir);
+                writeHDF5(*lattice, stat_cycle, outputDir);
 
             global::timer("ComputeTime").start();
         }
