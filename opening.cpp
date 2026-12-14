@@ -1,4 +1,5 @@
 #include "opening.h"
+#include "globals.h"
 #include "helper.h"
 #include <exception>
 #include <stdexcept>
@@ -63,10 +64,11 @@ void OpeningHandler::printOpeningDetails()
 {
     pcout << "Opening parameters:" << std::endl;
 
-    if (flag > FLUID && flag < OUTLET_RPA)
+    if (flag > FLUID && flag <= INLET_LHV)
         pcout << "=> This is the inlet." << std::endl;
-    if (flag == OUTLET_RPA)
-        pcout << "=> This is the smallest pressure outlet." << std::endl;
+    // NOTE: Pretty sure that they meant OUTLET_SIDE_P here.
+    // if (flag == OUTLET_RPA)
+    //     pcout << "=> This is the smallest pressure outlet." << std::endl;
 
     pcout << "-> flag: " << int(flag) << std::endl;
     pcout << "-> radius [lb]: " << radius << std::endl;
@@ -329,27 +331,19 @@ void OpeningHandler::imposeBC(MultiBlockLattice3D<T, DESCRIPTOR>* lattice, T dt)
         currentTime += dt;
         // TODO : We might need to skip some positions if
         // simulation dt is too large. (With LBM, heck no....)
-        if (scaleTime[currentTimeIndex] < currentTime)
+        if (scaleTime[currentTimeIndex + 1] < currentTime)
             currentTimeIndex++;
 
-        if (currentTimeIndex > len - 1) {
+        if (currentTimeIndex >= len - 1) {
             currentTimeIndex = 0;
             currentTime -= scaleTime[len - 1];
         }
 
-        if (currentTimeIndex < len - 1) {
-            scale = interpolate(scaleTime[currentTimeIndex],
-                                scaleTime[currentTimeIndex + 1],
-                                currentTime,
-                                scaleSignal[currentTimeIndex],
-                                scaleSignal[currentTimeIndex + 1]);
-        } else {
-            scale = interpolate(scaleTime[currentTimeIndex],
-                                scaleTime[0],
-                                currentTime,
-                                scaleSignal[currentTimeIndex],
-                                scaleSignal[0]);
-        }
+        scale = interpolate(scaleTime[currentTimeIndex],
+                            scaleTime[currentTimeIndex + 1],
+                            currentTime,
+                            scaleSignal[currentTimeIndex],
+                            scaleSignal[currentTimeIndex + 1]);
     }
 
     // pcout << "scale: " << scale << std::endl;
@@ -361,6 +355,8 @@ void OpeningHandler::imposeBC(MultiBlockLattice3D<T, DESCRIPTOR>* lattice, T dt)
         // dependent pressure boundary
 
     } else {
+        // WARNING: Seemingly scales lattice velocity by actual velocity,
+        // Which does not seem very physically accurate.
         setBoundaryVelocity(*lattice,
                             *boundingBox,
                             VelocityProfile3D<T, DESCRIPTOR>(&velArr, scale));

@@ -78,11 +78,12 @@ def write_flow(
     with data_path.open("w") as f:
         t_array = np.arange(0, time + delta, delta, dtype=np.float64)
         f.write(str(len(t_array)) + "\n")
-        Q_array = np.array(list(map(flow.Q, t_array)))
-        for t, Q in zip(t_array, Q_array, strict=True):
-            f.write(f"{t} {Q}\n")
+        q_array = np.array(list(map(flow.Q, t_array)))
+        for t, q in zip(t_array, q_array, strict=True):
+            f.write(f"{t} {q}\n")
+        f.write(f"{t_array[0]} {q_array[0]}\n")  # Better matches code in hemoflow.
         plt.ylim((-0.5e-5, 3.6e-5))
-        plt.plot(t_array, Q_array)
+        plt.plot(t_array, q_array)
         plt.savefig(image_path)
         plt.cla()
 

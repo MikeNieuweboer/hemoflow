@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <cassert>
-#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <fcntl.h>
@@ -93,6 +92,8 @@ vector<OpeningHandler*> openings;
 // Simulation data structures
 MultiBlockLattice3D<T, DESCRIPTOR>* lattice = NULL;
 MultiNTensorField3D<T>* porosityField = NULL;
+
+// NOTE: Currently also read from input xml.
 
 // Carreau parameters
 //  B.M.  Johnston,  P.R.  Johnson,  S.  Corney,  and  D. Kilpatrick,
@@ -189,6 +190,7 @@ int mkpath(const char* path, mode_t mode)
 void calcSimulationParameters(T D_m)
 {
     T D_lb = D_m / C_l;
+    // WARNING: POTENTIALLY VERY BAD CODE :<
     T U_avg = Re * nuInf / D_m;
 
     C_t = U_AVG_LB / U_avg * C_l;
@@ -1107,6 +1109,7 @@ int main(int argc, char* argv[])
             return -1;
         }
 
+        // WARNING Does not update openingHandlers with correct time, etc.
         // Load the lattice
         T LoadCheckpointTime = T();
         global::timer("LoadCheckpointTime").restart();
