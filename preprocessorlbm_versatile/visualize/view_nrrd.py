@@ -1,7 +1,8 @@
 """Interactive, label-colored 3D viewer for main.py's debug NRRD files."""
-import array
 
 import argparse
+import array
+import sys
 from functools import partial
 from pathlib import Path
 
@@ -9,6 +10,8 @@ import nrrd
 import numpy as np
 import pyvista as pv
 
+# Support direct execution with the shared constants in the parent directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from constants import VoxelType
 
 # Keep colors stable even when a file contains only a subset of labels.
@@ -91,6 +94,7 @@ def build_surface_arrays(volume: np.ndarray) -> dict:
         )
         for label, (points, faces) in buffers.items()
     }
+
 
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(

@@ -2,7 +2,7 @@
 
 <simulation>
 	<blockSize>20</blockSize>
-	<outputDir>/projects/0/einf3061/1e8_RBGK_1.0vel</outputDir>
+	<outputDir>/home/mike/School/Thesis/hemoflow/output/1</outputDir>
 	<simLength>1.4</simLength>
 	<saveFrequency>0.01</saveFrequency>
 	<saveInitState>1</saveInitState>
@@ -22,13 +22,13 @@
 <geometry>
 	<NumberofFlowrateFuncs>10</NumberofFlowrateFuncs>
 	<!-- Note: Flowrate functions, not velocity functions -->
-	<inletFlowrateFunc_SVC>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/SVC.txt</inletFlowrateFunc_SVC>
-	<inletFlowrateFunc_IVC>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/IVC.txt</inletFlowrateFunc_IVC>
-	<inletFlowrateFunc_LHV>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/LHV.txt</inletFlowrateFunc_LHV>
-	<inletFlowrateFunc_MHV>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/MHV.txt</inletFlowrateFunc_MHV>
-	<inletFlowrateFunc_RHV>/home/kwang/VascuTreatCFD/data/Fontan_flowrate_funcs/RHV.txt</inletFlowrateFunc_RHV>
-	<file>/home/kwang/VascuTreatCFD/data/fontan_mesh/1e8/Fontan_1e8_ops.npz</file>
-	<GeometryFlag>/home/kwang/VascuTreatCFD/data/fontan_mesh/1e8/Fontan_1e8_gf.h5</GeometryFlag>
+	<inletFlowrateFunc_SVC>/home/mike/School/Thesis/hemoflow/data/patients/1/SVC.txt</inletFlowrateFunc_SVC>
+	<inletFlowrateFunc_IVC>/home/mike/School/Thesis/hemoflow/data/patients/1/IVC.txt</inletFlowrateFunc_IVC>
+	<inletFlowrateFunc_LHV>/home/mike/School/Thesis/hemoflow/data/patients/1/LHV.txt</inletFlowrateFunc_LHV>
+	<inletFlowrateFunc_MHV>/home/mike/School/Thesis/hemoflow/data/patients/1/MHV.txt</inletFlowrateFunc_MHV>
+	<inletFlowrateFunc_RHV>/home/mike/School/Thesis/hemoflow/data/patients/1/RHV.txt</inletFlowrateFunc_RHV>
+	<file>/home/mike/School/Thesis/hemoflow/data/patients/1/patient1_1_prep_openings.npz</file>
+	<GeometryFlag>/home/mike/School/Thesis/hemoflow/data/patients/1/patient1_1_prep_geometry.h5</GeometryFlag>
 </geometry>
 
 <flowdiverter>

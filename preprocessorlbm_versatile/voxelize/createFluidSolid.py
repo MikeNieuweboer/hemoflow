@@ -19,11 +19,15 @@ Short description:
 """
 
 import logging
+import sys
 import time
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 
+# Support direct execution with the shared constants in the parent directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from constants import VoxelType
 
 logger = logging.getLogger(__name__)

@@ -6,6 +6,13 @@ Run from the repository root: `python preprocessorlbm_versatile/main.py /path/to
 
 ## Flow and dependencies
 
+The processing scripts now live in `voxelize/`, flow utilities in `flow/`, and
+the viewer in `visualize/`. Shared `constants.py` remains in this directory.
+`voxelize/createFluidSolid.py`, `voxelize/detectOpenings.py`, and
+`visualize/view_nrrd.py` add their resolved parent directory to the import path
+before importing `VoxelType`, so direct script execution works from any working
+directory.
+
 1. `main.py` reads JSON; `geometry_dir` locates STL/VTP inputs and resolves the output prefix. Required keys and units are documented in [AGENTS.md](../AGENTS.md).
    The CLI accepts the config path, `--debug`, and `--log-to-file`. The latter appends `<output_base_name>preprocessing.log` in `work_dir` (the geometry directory) as well as logging to stderr. `--debug` enables DEBUG in both destinations and NRRD output. Module loggers propagate to entrypoint-owned handlers in `logging_setup.py`; workers do not log. In current `main.py`, `si_factor` and `cut_width` are required and `distance` is not read.
 2. `voxelizeStl.py` uses numpy-stl → `slice.py` triangle intersections → `perimeter.py` rasterization; `util.py` pads the result. Internal slice order is rearranged to `(x,y,z)` before return.
