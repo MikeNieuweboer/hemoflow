@@ -1,10 +1,12 @@
 #include <algorithm>
 #include <cassert>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <fcntl.h>
 #include <math.h>
 #include <mpi.h>
+#include <stdexcept>
 #include <string>
 #include <sys/mman.h>
 #include <time.h>
@@ -49,6 +51,7 @@ T linCoeff_lb = 0.0;
 T quadCoeff_lb = 0.0;
 
 // Info on openings
+cnpy::npz_t geom_npz;
 int numOpenings = -1;
 int8_t* openingIndexData = NULL;
 double* openingRadiusData = NULL;
@@ -225,7 +228,7 @@ void processOpenings(string* FlowrateFuncs)
     pcout << "-> Number of openings to process: " << numOpenings << std::endl;
 
     for (int i = 0; i < numOpenings; i++) {
-        int flag = int(openingIndexData[i]);
+        int flag = (int) openingIndexData[i];
         pcout << "Processing flag: " << flag << std::endl;
 
         if (flag < INLET_SVC) {
@@ -704,7 +707,7 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
     try {
         XMLreader xml(paramXmlFileName);
 
-        // **************** Load in opening data
+        // Load in opening data
         pcout << "Loading in data file..." << std::endl;
 
         xml["simulation"]["outputDir"].read(outputDir);
@@ -725,9 +728,7 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
 
         global::directories().setOutputDir(outputDir + "/");
 
-        // ***************************** XML informtion
-        // ***************************** //
-
+        // *** XML information ***
         xml["simulation"]["blockSize"].read(blockSize);
         xml["simulation"]["simLength"].read(simLength);
         xml["simulation"]["saveFrequency"].read(saveFreqTime);
@@ -760,7 +761,7 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
         string npzFileName;
         xml["geometry"]["file"].read(npzFileName);
 
-        cnpy::npz_t geom_npz = cnpy::npz_load(npzFileName);
+        geom_npz = cnpy::npz_load(npzFileName);
         pcout << "Input data elements: " << geom_npz.size() << std::endl;
 
         for (auto const& array : geom_npz)
@@ -786,6 +787,8 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
 
         // *** Opening information ***
         cnpy::NpyArray openingIndex = geom_npz["openingIndex"];
+        numOpenings = openingIndex.shape[0];
+
         openingIndexData = openingIndex.data<int8_t>();
 
         cnpy::NpyArray openingRadius = geom_npz["openingRadius"];
@@ -813,12 +816,14 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
         xml["geometry"]["inletFlowrateFunc_RHV"].read(FlowrateFuncs[2]);
         xml["geometry"]["inletFlowrateFunc_MHV"].read(FlowrateFuncs[3]);
         xml["geometry"]["inletFlowrateFunc_LHV"].read(FlowrateFuncs[4]);
-        xml["geometry"]["outletFlowrateFunc_RPA"].read(FlowrateFuncs[5]);
-        xml["geometry"]["outletFlowrateFunc_LPA"].read(FlowrateFuncs[6]);
-        xml["geometry"]["outletFlowrateFunc_SIDE_V"].read(FlowrateFuncs[7]);
-        xml["geometry"]["outletFlowrateFunc_SIDE_P"].read(
-          FlowrateFuncs[8]); // pressure outlet
-        xml["geometry"]["outletFlowrateFunc_OutFlow"].read(FlowrateFuncs[9]);
+
+        // NOTE: Used in previous code to set outlet flow.
+        // xml["geometry"]["outletFlowrateFunc_RPA"].read(FlowrateFuncs[5]);
+        // xml["geometry"]["outletFlowrateFunc_LPA"].read(FlowrateFuncs[6]);
+        // xml["geometry"]["outletFlowrateFunc_SIDE_V"].read(FlowrateFuncs[7]);
+        // xml["geometry"]["outletFlowrateFunc_SIDE_P"].read(
+        //   FlowrateFuncs[8]); // pressure outlet
+        // xml["geometry"]["outletFlowrateFunc_OutFlow"].read(FlowrateFuncs[9]);
 
         // Load in geometry flag data
         int world_rank, world_size;
@@ -1050,16 +1055,22 @@ int main(int argc, char* argv[])
 
     pcout << "Wall defined" << std::endl;
 
-    // gfData is very large when resolution is high, deallocate it to save more
-    // RAM space
-    MPI_Win_free(&geometryWindow);
 
     // TODO: add some reparallelize here, check if it plays nice with
     // checkpointing
 
     // Openings
     pcout << "Processing openings..." << std::endl;
-    processOpenings(FlowrateFuncs);
+    try {
+        processOpenings(FlowrateFuncs);
+    } catch(const std::runtime_error& e) {
+        pcout << e.what() << endl;
+        return -1;
+    }
+
+    // gfData is very large when resolution is high, deallocate it to save more
+    // RAM space
+    MPI_Win_free(&geometryWindow);
 
     pcout << "Setting values on openings..." << std::endl;
     for (OpeningHandler* o : openings) {

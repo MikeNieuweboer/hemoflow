@@ -1,5 +1,7 @@
 #include "opening.h"
 #include "helper.h"
+#include <exception>
+#include <stdexcept>
 
 OpeningHandler::OpeningHandler(int8_t* flagAray,
                                int8_t flag_,
@@ -17,15 +19,18 @@ OpeningHandler::OpeningHandler(int8_t* flagAray,
 
     pcout << "-> Looping through flag array... " << std::endl;
 
-    for (int i = 0; i < Nx; i++)
-        for (int j = 0; j < Ny; j++)
-            for (int k = 0; k < Nz; k++)
+    for (int i = 0; i < Nx; i++) {
+        for (int j = 0; j < Ny; j++) {
+            for (int k = 0; k < Nz; k++) {
                 if (flagAray[gT(i, j, k)] == flag) {
                     nodes.push_back({ i, j, k });
                     xCoord.push_back(i);
                     yCoord.push_back(j);
                     zCoord.push_back(k);
                 }
+            }
+        }
+    }
 
     if (nodes.size() == 0) {
         pcout << "WARNING! Non-existing opening (zero size)!" << std::endl;
@@ -185,9 +190,8 @@ void OpeningHandler::loadScaleFunction(string fileName, T C_l)
     // istream &finSign = pfinSign.getOriginalStream();
 
     if (!finSign.good()) {
-        pcout << "WARNING!!! Flow rate scale file " << fileName
-              << " is not readable!" << std::endl;
-        // hasScaleFunction = false;
+        throw(std::runtime_error("Flow rate scale file " + fileName +
+                                 " is not readable!"));
     }
 
     T time, Q;
