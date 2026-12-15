@@ -20,7 +20,6 @@
 </fluid>
 
 <geometry>
-	<NumberofFlowrateFuncs>10</NumberofFlowrateFuncs>
 	<!-- Note: Flowrate functions, not velocity functions -->
 	<inletFlowrateFunc_SVC>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/SVC.txt</inletFlowrateFunc_SVC>
 	<inletFlowrateFunc_IVC>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/IVC.txt</inletFlowrateFunc_IVC>

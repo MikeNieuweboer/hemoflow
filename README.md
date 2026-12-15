@@ -1,4 +1,34 @@
-#### New fetures:
+# Hemoflow
+Extreme Resolution Fontan Circulation
+## Usage
+### Input
+Hemoflow requires a large number of inputs, partially generated from patient data and partially decided by the user. These inputs are described in `ExampleXML.xml`, with three main tags (`<flowdiverter>` is currently not in use). 
+- `<simulation>`; the implementation specific settings used in the simulation.
+- `<fluid>`; the LBM related parameters describing the fluid itself. ***Note:*** Usage by hemoflow is not yet completely defined.
+- `<geometry>`; The inputs based on Fontan geometries and the inlet flows. These inputs are generated using the supplied preprocessing.
+For every run a new configuration file can be created based on the example. The ones in the current project are located in `run_configs`.
+
+### Preprocessing
+
+#### Geometries
+
+#### Flow functions
+
+## Building
+Hemoflow uses the cmake build system to handle dependencies. To build use the following comands commands:
+```bash
+mkdir build
+cd build
+# Regular release build
+cmake ..
+
+# Development build
+cmake -DCMAKE_BUILD_TYPE=debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
+```
+After which make can be called at any time from the build directory to recompile.
+
+## *Previous:*
+#### New features:
 
 ##### Pre-processing:
 
@@ -6,7 +36,7 @@
 
 2. Added the connected-component analysis method to detect the opening voxels.
    
-   Aadvntage: very fast, execution time does not scale with problem size.
+   Advantage: very fast, execution time does not scale with problem size.
    
    Drawbacks: has problem detecting opening voxels on the boundary edge.
 

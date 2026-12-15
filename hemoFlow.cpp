@@ -11,13 +11,13 @@
 #include <time.h>
 
 // For directory manipulations
-#include <sys/stat.h>
-#include <sys/types.h>
 #include <hdf5.h>
 #include <highfive/H5DataSet.hpp>
 #include <highfive/H5DataSpace.hpp>
 #include <highfive/H5File.hpp>
 #include <highfive/H5PropertyList.hpp>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include "globals.h"
 #include "helper.h"
@@ -110,11 +110,12 @@ T lambda = 3.331;
 T n = 0.3568;
 T nu_const;
 
+// TODO: Make the input paths relative
+
 //
 // Directory handling routines here
 //
 // WARNING, really ugly! We need portable I/O
-
 bool fileExists(const std::string& name)
 {
     ifstream f(name.c_str());
@@ -230,7 +231,7 @@ void processOpenings(string* FlowrateFuncs)
     pcout << "-> Number of openings to process: " << numOpenings << std::endl;
 
     for (int i = 0; i < numOpenings; i++) {
-        int flag = (int) openingIndexData[i];
+        int flag = (int)openingIndexData[i];
         pcout << "Processing flag: " << flag << std::endl;
 
         if (flag < INLET_SVC) {
@@ -240,8 +241,9 @@ void processOpenings(string* FlowrateFuncs)
         }
 
         int s = 3;
-        vec3d dir(
-          openingTangentData[gT2D(s, i, 0)], openingTangentData[gT2D(s, i, 1)], openingTangentData[gT2D(s, i, 2)]);
+        vec3d dir(openingTangentData[gT2D(s, i, 0)],
+                  openingTangentData[gT2D(s, i, 1)],
+                  openingTangentData[gT2D(s, i, 2)]);
 
         OpeningHandler* opening =
           new OpeningHandler(gfData, flag, openingRadiusData[i] / C_l, dir);
@@ -705,7 +707,10 @@ void writeHDF5(MultiBlockLattice3D<T, DESCRIPTOR>& lattice,
     pcout << "Saving XDMF time: " << XDMFtime << " sec" << endl;
 }
 
-int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryWindow) {
+int readXMLConfig(string paramXmlFileName,
+                  string& outputDir,
+                  MPI_Win& geometryWindow)
+{
     try {
         XMLreader xml(paramXmlFileName);
 
@@ -809,10 +814,9 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
 
         // *** Flowrate functions (hardcoded) ***
 
-        int num_funcs;
-        xml["geometry"]["NumberofFlowrateFuncs"].read(num_funcs);
+        const int numFuncs = 5;
 
-        FlowrateFuncs = new string[num_funcs];
+        FlowrateFuncs = new string[numFuncs];
         xml["geometry"]["inletFlowrateFunc_SVC"].read(FlowrateFuncs[0]);
         xml["geometry"]["inletFlowrateFunc_IVC"].read(FlowrateFuncs[1]);
         xml["geometry"]["inletFlowrateFunc_RHV"].read(FlowrateFuncs[2]);
@@ -875,9 +879,14 @@ int readXMLConfig(string paramXmlFileName, string& outputDir, MPI_Win& geometryW
             dataset.read(gfData);
         } else {
             int u_sh = sizeof(int8_t);
-            MPI_Win_allocate_shared(
-              0, sizeof(int8_t), MPI_INFO_NULL, node_comm, &gfData, &geometryWindow);
-            MPI_Win_shared_query(geometryWindow, 0, &size_of_data, &u_sh, &gfData);
+            MPI_Win_allocate_shared(0,
+                                    sizeof(int8_t),
+                                    MPI_INFO_NULL,
+                                    node_comm,
+                                    &gfData,
+                                    &geometryWindow);
+            MPI_Win_shared_query(
+              geometryWindow, 0, &size_of_data, &u_sh, &gfData);
         }
 
         MPI_Win_fence(0, geometryWindow);
@@ -1057,7 +1066,6 @@ int main(int argc, char* argv[])
 
     pcout << "Wall defined" << std::endl;
 
-
     // TODO: add some reparallelize here, check if it plays nice with
     // checkpointing
 
@@ -1065,7 +1073,7 @@ int main(int argc, char* argv[])
     pcout << "Processing openings..." << std::endl;
     try {
         processOpenings(FlowrateFuncs);
-    } catch(const std::runtime_error& e) {
+    } catch (const std::runtime_error& e) {
         pcout << e.what() << endl;
         return -1;
     }

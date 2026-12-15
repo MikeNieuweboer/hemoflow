@@ -1,0 +1,37 @@
+<?xml version="1.0" ?>
+
+<simulation>
+	<blockSize>20</blockSize>
+	<outputDir>/home/mike/School/Thesis/hemoflow/output/1</outputDir>
+	<simLength>0.001</simLength>
+	<saveFrequency>0.01</saveFrequency>
+	<saveInitState>1</saveInitState>
+	<saveZeroState>1</saveZeroState>
+	<write2hdf5>1</write2hdf5>
+</simulation>
+
+<fluid>
+	<Re>600</Re>
+	<U_AVG_LB>0.05</U_AVG_LB>
+	<tau_LB>0.6</tau_LB>
+	<kinematicViscosity>3.27e-6</kinematicViscosity>
+	<!-- [kg/m3] -->
+	<fluidDensity>1055</fluidDensity>
+</fluid>
+
+<geometry>
+	<NumberofFlowrateFuncs>10</NumberofFlowrateFuncs>
+	<!-- Note: Flowrate functions, not velocity functions -->
+	<inletFlowrateFunc_SVC>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/SVC.txt</inletFlowrateFunc_SVC>
+	<inletFlowrateFunc_IVC>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/IVC.txt</inletFlowrateFunc_IVC>
+	<inletFlowrateFunc_LHV>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/LHV.txt</inletFlowrateFunc_LHV>
+	<inletFlowrateFunc_MHV>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/MHV.txt</inletFlowrateFunc_MHV>
+	<inletFlowrateFunc_RHV>/home/mike/School/Thesis/hemoflow/data/patients/1/flow_funcs/RHV.txt</inletFlowrateFunc_RHV>
+	<file>/home/mike/School/Thesis/hemoflow/data/patients/1/patient1_1_prep_openings.npz</file>
+	<GeometryFlag>/home/mike/School/Thesis/hemoflow/data/patients/1/patient1_1_prep_geometry.h5</GeometryFlag>
+</geometry>
+
+<flowdiverter>
+	<linCoeff>50.0</linCoeff>
+	<quadCoeff>4200.0</quadCoeff>
+</flowdiverter>
